@@ -16,7 +16,7 @@ void bleScanUI() {
 
   for (;;) {
     uiToast("BLE scan...", "5 seconds");
-    NimBLEScanResults res = scan->start(5, false);
+    NimBLEScanResults res = scan->getResults(5000, false);  // NimBLE 2.x blocking scan, ms
     int n = res.getCount();
     scan->clearResults();
     if (n <= 0) {

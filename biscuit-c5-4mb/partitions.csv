@@ -1,0 +1,6 @@
+# Biscuit DIY C5 Dev — 4 MB flash layout (ESP32-C5 N4R2)
+# Source for partitions.bin. Single app slot; fills flash exactly to 4 MB.
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x9000,   0x5000
+otadata,    data, ota,     0xe000,   0x2000
+ota_0,      app,  ota_0,   0x10000,  0x3F0000

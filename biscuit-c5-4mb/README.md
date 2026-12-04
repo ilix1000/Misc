@@ -71,10 +71,11 @@ python3 -m http.server 8000   # then open an esp-web-tools install-button page
 - **No in-app OTA updates.** With a single app slot there's no second slot to
   OTA into. Normal use (scanning, BLE, the mobile app) is unaffected; you just
   re-flash with this method to update. This is the only trade-off of 4 MB.
-- `--flash_size keep` is deliberate: it stops esptool from rewriting image
-  headers, which would invalidate the app's appended SHA-256 and prevent boot.
-  The bootloader's header still says "8 MB" — harmless, since no partition
-  reaches past 4 MB.
+- The bootloader and app image headers have been patched from 8 MB to 4 MB and
+  their appended SHA-256 digests recomputed. This is required: the ESP32-C5
+  aborts at boot (`spi_flash ... Probe failed`) if the header flash size is
+  larger than the real chip. `--flash_size keep` in the flash command is then
+  correct — the images are already set to 4 MB, so esptool must not touch them.
 - Captures (PCAP, etc.) are written to the SD card, not flash, so the smaller
   flash doesn't reduce storage.
 - Built from official binaries: Biscuit DIY C5 Dev **v1.4.16**

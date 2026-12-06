@@ -1,0 +1,67 @@
+diff --git a/components/furi_hal/boards/board_thormini.h b/components/furi_hal/boards/board_thormini.h
+index cfbfb935..45877ef3 100644
+--- a/components/furi_hal/boards/board_thormini.h
++++ b/components/furi_hal/boards/board_thormini.h
+@@ -12,12 +12,16 @@
+ #define BOARD_TARGET "esp32s3"
+ 
+ /* ---- Four active-low buttons ---- */
+-#define BOARD_PIN_BTN_UP   47
+-#define BOARD_PIN_BTN_DOWN 42
+-#define BOARD_PIN_BTN_OK   0
+-#define BOARD_PIN_BTN_LEFT 46
+-#define BOARD_PIN_BTN_RIGHT 45
+-#define BOARD_PIN_BTN_BACK 18 
++#define BOARD_PIN_BTN_UP    4
++#define BOARD_PIN_BTN_DOWN  5
++#define BOARD_PIN_BTN_OK    6   /* SELECT */
++#define BOARD_PIN_BTN_LEFT  7
++#define BOARD_PIN_BTN_RIGHT 15
++/* BACK: requested 19, but GPIO19 is the ESP32-S3 native-USB D- line and would
++ * break USB (flashing/HID/qFlipper). 18 is free and safe. To force 19 anyway
++ * (only if you program over a separate UART and never use native USB), change
++ * this to 19. */
++#define BOARD_PIN_BTN_BACK  18
+ #define BOARD_PIN_BUTTON_BOOT 0
+ #define BOARD_PIN_BATTERY_ADC UINT16_MAX
+ 
+@@ -44,17 +48,22 @@
+ #define BOARD_PIN_LCD_BL   UINT16_MAX
+ #define BOARD_LCD_BL_ACTIVE_LOW false
+ 
+-/* ---- SD card (dedicated SPI2 bus) ---- */
+-#define BOARD_PIN_SD_CS   21
+-#define BOARD_PIN_SD_MISO 13
++/* ---- SD card (shares the radio SPI2 bus: SCK=12 MOSI=11 MISO=13) ---- */
++#define BOARD_PIN_SD_CS    38
++#define BOARD_PIN_SD_MISO  13
+ 
+-/* ---- CC1101 (independent software SPI) ---- */
+-#define BOARD_PIN_CC1101_GDO0 14
+-#define BOARD_PIN_CC1101_CSN  10
++/* ---- CC1101 (shares SPI2 with nRF24 + SD; own CSN+GDO0, hardware SPI) ---- */
++#define BOARD_PIN_CC1101_GDO0 16
++#define BOARD_PIN_CC1101_CSN  17
+ #define BOARD_PIN_CC1101_SCK  12
+ #define BOARD_PIN_CC1101_MOSI 11
+ #define BOARD_PIN_CC1101_MISO 13
++/* 1 = CC1101/NRF24/SD share one hardware SPI2 bus (needed so SD can share the
++ * radio SCK/MOSI/MISO). CC1101 still uses manual CS + MISO-ready wait below. */
+ #define BOARD_CC1101_SPI_SHARED 1
++/* Drive the CC1101 CSn by hand and wait for SO (MISO) to go low before each
++ * transfer, as the CC1101 datasheet requires after reset / wake from SLEEP. */
++#define BOARD_CC1101_WAIT_MISO 1
+ 
+ 
+ 
+@@ -95,8 +104,8 @@
+ #define BOARD_PIN_NRF24_SCK     BOARD_PIN_CC1101_SCK
+ #define BOARD_PIN_NRF24_MISO    BOARD_PIN_CC1101_MISO  
+ #define BOARD_PIN_NRF24_MOSI    BOARD_PIN_CC1101_MOSI  
+-#define BOARD_PIN_NRF24_CSN     7                     
+-#define BOARD_PIN_NRF24_CE      6
++#define BOARD_PIN_NRF24_CSN     14
++#define BOARD_PIN_NRF24_CE      10
+ 
+ #define BOARD_PIN_SPEAKER_WCLK -1
+ #define BOARD_PIN_SPEAKER_BCLK -1

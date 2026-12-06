@@ -1,0 +1,14 @@
+# Unified multiboot table (16MB). Serves the launcher (factory) AND guest
+# firmwares that expect the standard Flipper-port partitions.
+# nvs kept at 0x9000/0x6000 so guest settings/bonds work. ota_0/ota_1 are the
+# firmware slots (~5MB each; the Flipper app is ~3.6MB).
+# Name,     Type, SubType,   Offset,    Size
+nvs,        data, nvs,       0x9000,    0x6000
+phy_init,   data, phy,       0xf000,    0x1000
+otadata,    data, ota,       0x10000,   0x2000
+factory,    app,  factory,   0x20000,   0x180000
+ota_0,      app,  ota_0,     0x1A0000,  0x500000
+ota_1,      app,  ota_1,     0x6A0000,  0x500000
+coredump,   data, coredump,  0xBA0000,  0x20000
+u2fkeys,    data, nvs,       0xBC0000,  0x4000
+storage,    data, fat,       0xBC4000,  0x43C000

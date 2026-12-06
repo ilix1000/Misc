@@ -1,8 +1,8 @@
 diff --git a/components/furi_hal/boards/board_thormini.h b/components/furi_hal/boards/board_thormini.h
-index cfbfb935..45877ef3 100644
+index cfbfb935..e1ae0df0 100644
 --- a/components/furi_hal/boards/board_thormini.h
 +++ b/components/furi_hal/boards/board_thormini.h
-@@ -12,12 +12,16 @@
+@@ -12,12 +12,13 @@
  #define BOARD_TARGET "esp32s3"
  
  /* ---- Four active-low buttons ---- */
@@ -17,15 +17,12 @@ index cfbfb935..45877ef3 100644
 +#define BOARD_PIN_BTN_OK    6   /* SELECT */
 +#define BOARD_PIN_BTN_LEFT  7
 +#define BOARD_PIN_BTN_RIGHT 15
-+/* BACK: requested 19, but GPIO19 is the ESP32-S3 native-USB D- line and would
-+ * break USB (flashing/HID/qFlipper). 18 is free and safe. To force 19 anyway
-+ * (only if you program over a separate UART and never use native USB), change
-+ * this to 19. */
-+#define BOARD_PIN_BTN_BACK  18
++/* BACK on GPIO47 (free, safe; not a strapping/USB pin). */
++#define BOARD_PIN_BTN_BACK  47
  #define BOARD_PIN_BUTTON_BOOT 0
  #define BOARD_PIN_BATTERY_ADC UINT16_MAX
  
-@@ -44,17 +48,22 @@
+@@ -44,17 +45,22 @@
  #define BOARD_PIN_LCD_BL   UINT16_MAX
  #define BOARD_LCD_BL_ACTIVE_LOW false
  
@@ -54,7 +51,7 @@ index cfbfb935..45877ef3 100644
  
  
  
-@@ -95,8 +104,8 @@
+@@ -95,8 +101,8 @@
  #define BOARD_PIN_NRF24_SCK     BOARD_PIN_CC1101_SCK
  #define BOARD_PIN_NRF24_MISO    BOARD_PIN_CC1101_MISO  
  #define BOARD_PIN_NRF24_MOSI    BOARD_PIN_CC1101_MOSI  

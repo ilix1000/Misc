@@ -1,5 +1,5 @@
 diff --git a/components/furi_hal/boards/board_thormini.h b/components/furi_hal/boards/board_thormini.h
-index cfbfb935..e1ae0df0 100644
+index cfbfb935..4c0d63c8 100644
 --- a/components/furi_hal/boards/board_thormini.h
 +++ b/components/furi_hal/boards/board_thormini.h
 @@ -12,12 +12,13 @@
@@ -22,16 +22,22 @@ index cfbfb935..e1ae0df0 100644
  #define BOARD_PIN_BUTTON_BOOT 0
  #define BOARD_PIN_BATTERY_ADC UINT16_MAX
  
-@@ -44,17 +45,22 @@
+@@ -44,17 +45,28 @@
  #define BOARD_PIN_LCD_BL   UINT16_MAX
  #define BOARD_LCD_BL_ACTIVE_LOW false
  
 -/* ---- SD card (dedicated SPI2 bus) ---- */
 -#define BOARD_PIN_SD_CS   21
 -#define BOARD_PIN_SD_MISO 13
-+/* ---- SD card (shares the radio SPI2 bus: SCK=12 MOSI=11 MISO=13) ---- */
-+#define BOARD_PIN_SD_CS    38
-+#define BOARD_PIN_SD_MISO  13
++/* ---- SD card (own dedicated SPI3 bus, opposite side of the ESP header,
++ *      independent of the CC1101/nRF24 bus) ---- */
++#define BOARD_SD_BUS_NOT_SHARED 1
++#define BOARD_PIN_SD_CS    42
++#define BOARD_PIN_SD_SCK   21
++#define BOARD_PIN_SD_MOSI  1
++#define BOARD_PIN_SD_MISO2 2    /* dedicated SD-bus MISO */
++#define BOARD_PIN_SD_MISO  13   /* compatibility alias (shared-bus MISO) */
++#define BOARD_SD_SPI_HOST  SPI3_HOST
  
 -/* ---- CC1101 (independent software SPI) ---- */
 -#define BOARD_PIN_CC1101_GDO0 14
@@ -42,16 +48,17 @@ index cfbfb935..e1ae0df0 100644
  #define BOARD_PIN_CC1101_SCK  12
  #define BOARD_PIN_CC1101_MOSI 11
  #define BOARD_PIN_CC1101_MISO 13
-+/* 1 = CC1101/NRF24/SD share one hardware SPI2 bus (needed so SD can share the
-+ * radio SCK/MOSI/MISO). CC1101 still uses manual CS + MISO-ready wait below. */
- #define BOARD_CC1101_SPI_SHARED 1
+-#define BOARD_CC1101_SPI_SHARED 1
++/* 0 = CC1101/nRF24 on bit-bang SPI (known-good CC1101 path). SD is on its own
++ * SPI3 bus now, so the radio bus no longer needs to be hardware SPI. */
++#define BOARD_CC1101_SPI_SHARED 0
 +/* Drive the CC1101 CSn by hand and wait for SO (MISO) to go low before each
 + * transfer, as the CC1101 datasheet requires after reset / wake from SLEEP. */
 +#define BOARD_CC1101_WAIT_MISO 1
  
  
  
-@@ -95,8 +101,8 @@
+@@ -95,8 +107,8 @@
  #define BOARD_PIN_NRF24_SCK     BOARD_PIN_CC1101_SCK
  #define BOARD_PIN_NRF24_MISO    BOARD_PIN_CC1101_MISO  
  #define BOARD_PIN_NRF24_MOSI    BOARD_PIN_CC1101_MOSI  

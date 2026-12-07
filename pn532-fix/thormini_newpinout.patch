@@ -1,5 +1,5 @@
 diff --git a/components/furi_hal/boards/board_thormini.h b/components/furi_hal/boards/board_thormini.h
-index cfbfb935..4c0d63c8 100644
+index cfbfb935..7d61b542 100644
 --- a/components/furi_hal/boards/board_thormini.h
 +++ b/components/furi_hal/boards/board_thormini.h
 @@ -12,12 +12,13 @@
@@ -22,7 +22,7 @@ index cfbfb935..4c0d63c8 100644
  #define BOARD_PIN_BUTTON_BOOT 0
  #define BOARD_PIN_BATTERY_ADC UINT16_MAX
  
-@@ -44,17 +45,28 @@
+@@ -44,24 +45,35 @@
  #define BOARD_PIN_LCD_BL   UINT16_MAX
  #define BOARD_LCD_BL_ACTIVE_LOW false
  
@@ -33,7 +33,7 @@ index cfbfb935..4c0d63c8 100644
 + *      independent of the CC1101/nRF24 bus) ---- */
 +#define BOARD_SD_BUS_NOT_SHARED 1
 +#define BOARD_PIN_SD_CS    42
-+#define BOARD_PIN_SD_SCK   21
++#define BOARD_PIN_SD_SCK   40
 +#define BOARD_PIN_SD_MOSI  1
 +#define BOARD_PIN_SD_MISO2 2    /* dedicated SD-bus MISO */
 +#define BOARD_PIN_SD_MISO  13   /* compatibility alias (shared-bus MISO) */
@@ -58,6 +58,14 @@ index cfbfb935..4c0d63c8 100644
  
  
  
+ 
+ /* ---- Infrared ---- */
+ #define BOARD_PIN_IR_TX 41
+-#define BOARD_PIN_IR_RX 40
++#define BOARD_PIN_IR_RX 39
+ 
+ /* ---- Unused touch resources ---- */
+ #define BOARD_PIN_TOUCH_SCL     UINT16_MAX
 @@ -95,8 +107,8 @@
  #define BOARD_PIN_NRF24_SCK     BOARD_PIN_CC1101_SCK
  #define BOARD_PIN_NRF24_MISO    BOARD_PIN_CC1101_MISO  

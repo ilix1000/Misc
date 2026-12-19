@@ -19,20 +19,20 @@ All pins can be changed in `include/config.h`.
 
 | Screen pin | ESP32-S3 | | SD slot pin | ESP32-S3 |
 |---|---|---|---|---|
-| VCC | 3.3V (or 5V if the board has a regulator) | | SD_CS | 15 |
+| VCC | 3V3 | | SD_CS | 15 |
 | GND | GND | | SD_SCK | 16 |
-| CS | 10 | | SD_MOSI | 17 |
-| RESET | 8 | | SD_MISO | 18 |
-| DC / RS | 9 | | | |
-| SDI / MOSI | 11 | | **GPS pin** | **ESP32-S3** |
-| SCK | 12 | | VCC | 3.3V or 5V |
-| LED | 7 (or 3.3V) | | GND | GND |
-| SDO / MISO | 13 | | TX | 4 |
-| T_CLK | 12 (same as SCK) | | RX | 5 |
-| T_DIN | 11 (same as MOSI) | | | |
-| T_DO | 13 (same as MISO) | | | |
-| T_CS | 6 | | | |
-| T_IRQ | not connected | | | |
+| CS | 1 | | SD_MOSI | 17 |
+| RESET | 42 | | SD_MISO | 18 |
+| DC | 2 | | | |
+| SDI / MOSI | 47 | | **GPS pin** | **ESP32-S3** |
+| SCK | 21 | | VCC | 3.3V or 5V |
+| LED | 3V3 | | GND | GND |
+| SDO / MISO | not connected | | TX | 4 |
+| T_CLK | 21 (same as SCK) | | RX | 5 |
+| T_DIN | 47 (same as MOSI) | | | |
+| T_DO | 14 | | | |
+| T_CS | 40 | | | |
+| T_IRQ | 39 | | | |
 
 GPS TX goes to ESP32 RX (pin 4), and GPS RX goes to ESP32 TX (pin 5): the wires cross over.
 

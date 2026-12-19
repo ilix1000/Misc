@@ -14,14 +14,15 @@
 #define SCREEN_ROTATION 1
 
 // ---- Display + touch SPI bus (SPI2) ----
-#define PIN_TFT_SCLK   12
-#define PIN_TFT_MOSI   11
-#define PIN_TFT_MISO   13
-#define PIN_TFT_CS     10
-#define PIN_TFT_DC      9
-#define PIN_TFT_RST     8
-#define PIN_TFT_BL      7   // backlight (LED pin); set -1 if wired to 3.3V
-#define PIN_TOUCH_CS    6   // XPT2046 touch controller CS (T_CS)
+#define PIN_TFT_SCLK   21
+#define PIN_TFT_MOSI   47
+#define PIN_TFT_MISO   14   // display SDO not connected; this is the touch T_DO line
+#define PIN_TFT_CS      1
+#define PIN_TFT_DC      2
+#define PIN_TFT_RST    42
+#define PIN_TFT_BL     -1   // LED wired to 3V3 (always on)
+#define PIN_TOUCH_CS   40   // T_CS
+#define PIN_TOUCH_IRQ  39   // T_IRQ
 
 // ---- SD card (separate SPI bus, SPI3) ----
 #define PIN_SD_CS      15

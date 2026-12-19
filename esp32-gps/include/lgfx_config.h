@@ -48,7 +48,7 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.panel_height = 320;
 #endif
       cfg.offset_rotation = 0;
-      cfg.readable = true;
+      cfg.readable = false;  // display SDO is not connected
       cfg.invert = PANEL_INVERT;
       cfg.rgb_order = PANEL_BGR;
       cfg.dlen_16bit = false;
@@ -70,7 +70,7 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.x_max = 239;
       cfg.y_min = 0;
       cfg.y_max = 319;
-      cfg.pin_int = -1;
+      cfg.pin_int = PIN_TOUCH_IRQ;
       cfg.bus_shared = true;
       cfg.offset_rotation = 0;
       cfg.spi_host = SPI2_HOST;

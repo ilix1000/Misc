@@ -325,7 +325,8 @@ static void drawInfo() {
   bool haveDate = localDateTime(Y, Mo, D, h, mi, sec);
   if (haveDate) {
     snprintf(buf, sizeof buf, "%02d:%02d:%02d", h, mi, sec);
-  } else if (gps.time.isValid()) {
+  } else if (gps.time.isValid() && gps.time.value() != 0) {
+    // (before it has heard a satellite the module reports 00:00:00, which is not a real time)
     // no date yet, so summer time is unknown: use the base offset only
     int mins = gps.time.hour() * 60 + gps.time.minute() + UTC_OFFSET_MIN;
     mins = ((mins % 1440) + 1440) % 1440;

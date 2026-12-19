@@ -1,0 +1,47 @@
+// ===== User configuration: change these to match your hardware =====
+#pragma once
+
+// ---- Display controller (uncomment exactly one) ----
+#define PANEL_ILI9341      // most 2.4" / 2.8" red SPI touch modules (240x320)
+// #define PANEL_ST7789    // many 2.0" / 2.4" IPS modules (240x320)
+// #define PANEL_ILI9488   // 3.5" modules (320x480)
+
+// Set to true if colours look inverted (common on ST7789 IPS screens)
+#define PANEL_INVERT   false
+// Set to true if red and blue are swapped
+#define PANEL_BGR      false
+// 1 or 3 = landscape, 0 or 2 = portrait
+#define SCREEN_ROTATION 1
+
+// ---- Display + touch SPI bus (SPI2) ----
+#define PIN_TFT_SCLK   12
+#define PIN_TFT_MOSI   11
+#define PIN_TFT_MISO   13
+#define PIN_TFT_CS     10
+#define PIN_TFT_DC      9
+#define PIN_TFT_RST     8
+#define PIN_TFT_BL      7   // backlight (LED pin); set -1 if wired to 3.3V
+#define PIN_TOUCH_CS    6   // XPT2046 touch controller CS (T_CS)
+
+// ---- SD card (separate SPI bus, SPI3) ----
+#define PIN_SD_CS      15
+#define PIN_SD_SCK     16
+#define PIN_SD_MOSI    17
+#define PIN_SD_MISO    18
+
+// ---- GPS (UART1) ----
+#define PIN_GPS_RX      4   // ESP32 receives here  <- GPS TX
+#define PIN_GPS_TX      5   // ESP32 transmits here -> GPS RX
+#define GPS_BAUD     9600   // NEO-6M / NEO-M8N default
+
+// ---- Behaviour ----
+#define UTC_OFFSET_MIN      0     // your time zone in minutes (e.g. 60 = UTC+1, -300 = UTC-5)
+#define MAX_WAYPOINTS      20
+#define DEFAULT_ZOOM       15
+#define MIN_ZOOM            3
+#define MAX_ZOOM           18
+// Map centre before the first fix (set to your area so the map works indoors)
+#define DEFAULT_LAT     0.0
+#define DEFAULT_LON     0.0
+// Below this speed the GPS course is unreliable, so the compass goes north-up
+#define MOVING_KMPH         2.0

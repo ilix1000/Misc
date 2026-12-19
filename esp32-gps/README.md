@@ -39,7 +39,7 @@ GPS TX goes to ESP32 RX (pin 4), and GPS RX goes to ESP32 TX (pin 5): the wires 
 ## Build and flash
 
 1. Install [PlatformIO](https://platformio.org/) (the VS Code extension, or `pip install platformio`).
-2. Open `include/config.h` and choose your screen type (`PANEL_ILI9341` / `PANEL_ST7789` / `PANEL_ILI9488`). Set `UTC_OFFSET_MIN` for your time zone and `DEFAULT_LAT`/`DEFAULT_LON` for your area.
+2. Open `include/config.h` and choose your screen type (`PANEL_ILI9341` / `PANEL_ST7789` / `PANEL_ILI9488`). Set `UTC_OFFSET_MIN` for your time zone (and `EU_DST` for European summer time) and `DEFAULT_LAT`/`DEFAULT_LON` for your area.
 3. Plug in the board and run:
    ```
    pio run -t upload            # N16R8 board (default)
@@ -64,6 +64,7 @@ A 5 km radius at zoom 10-16 is roughly 1,000 tiles, or about 15-30 MB.
 
 ## Tips
 
+- **Status line while searching**: "see" is how many satellites the GPS can hear, "best" is the strongest signal in dB. Below about 20 dB is too weak for a fix; 25-30+ dB usually locks within a few minutes. "see: 0" for a long time usually means the antenna is blocked, loose or facing down.
 - **First fix takes 30 s to a few minutes**, and only works outdoors or by a window. The NEO-6M's blue LED starts blinking once it has a fix.
 - **"No GPS data"** on the INFO screen means nothing is arriving over serial. Check that TX/RX are crossed and the baud rate is 9600.
 - **The arrow on NAV**: the NEO-6M has no compass, so heading comes from your movement. While you walk, "up" is the direction you're going. When you stand still, the arrow is drawn north-up.

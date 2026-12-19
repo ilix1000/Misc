@@ -36,7 +36,8 @@
 #define GPS_BAUD     9600   // NEO-6M / NEO-M8N default
 
 // ---- Behaviour ----
-#define UTC_OFFSET_MIN      0     // your time zone in minutes (e.g. 60 = UTC+1, -300 = UTC-5)
+#define UTC_OFFSET_MIN     60     // your time zone in minutes, without summer time (60 = UTC+1, CET)
+#define EU_DST              1     // 1 = add 1 h of summer time (last Sunday of March to last Sunday of October)
 #define MAX_WAYPOINTS      20
 #define DEFAULT_ZOOM       15
 #define MIN_ZOOM            3

@@ -16,6 +16,48 @@ static LGFX lcd;
 static LGFX_Sprite canvas(&lcd);    // everything above the tab bar is drawn here, then pushed
 static LGFX_Sprite mapCache(&lcd);  // decoded map tiles, re-rendered only when needed
 static TinyGPSPlus gps;
+
+// Satellites in view and signal strength, from the GSV sentences of each constellation
+// (GP = GPS, GL = GLONASS, GA = Galileo, GB = BeiDou). TinyGPSPlus only reports satellites
+// *used* in a fix, which stays 0 until the first fix.
+static const char* GSV_NAMES[] = {"GPGSV", "GLGSV", "GAGSV", "GBGSV"};
+static const int GSV_N = 4;
+static TinyGPSCustom* gsvInView[GSV_N];
+static TinyGPSCustom* gsvSnr[GSV_N][4];
+static int satsInView[GSV_N];
+static int bestSnr = 0, bestSnrWindow = 0;
+static uint32_t snrWindowStart = 0;
+
+static void setupGsv() {
+  for (int i = 0; i < GSV_N; i++) {
+    gsvInView[i] = new TinyGPSCustom(gps, GSV_NAMES[i], 3);
+    for (int k = 0; k < 4; k++) gsvSnr[i][k] = new TinyGPSCustom(gps, GSV_NAMES[i], 7 + 4 * k);
+  }
+}
+
+static void updateGsv() {
+  for (int i = 0; i < GSV_N; i++) {
+    if (gsvInView[i]->isUpdated()) satsInView[i] = atoi(gsvInView[i]->value());
+    for (int k = 0; k < 4; k++) {
+      if (gsvSnr[i][k]->isUpdated()) {
+        int v = atoi(gsvSnr[i][k]->value());
+        if (v > bestSnrWindow) bestSnrWindow = v;
+      }
+    }
+  }
+  // keep the best signal of the last 5 s, so it drops again when the signal goes away
+  if (millis() - snrWindowStart > 5000) {
+    bestSnr = bestSnrWindow;
+    bestSnrWindow = 0;
+    snrWindowStart = millis();
+  }
+}
+
+static int totalInView() {
+  int n = 0;
+  for (int i = 0; i < GSV_N; i++) n += satsInView[i];
+  return n;
+}
 static HardwareSerial gpsSerial(1);
 static SPIClass sdSPI(HSPI);
 static Preferences prefs;
@@ -125,6 +167,55 @@ static bool isMoving() {
   return haveFix && gps.speed.isValid() && gps.speed.kmph() >= MOVING_KMPH && gps.course.isValid();
 }
 
+// ---------------------------------------------------------------- local time
+// Day number <-> calendar date (days since 1970-01-01), from Howard Hinnant's algorithms
+static long daysFromCivil(int y, int m, int d) {
+  y -= m <= 2;
+  const long era = (y >= 0 ? y : y - 399) / 400;
+  const long yoe = y - era * 400;
+  const long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
+static void civilFromDays(long z, int& y, int& m, int& d) {
+  z += 719468;
+  const long era = (z >= 0 ? z : z - 146096) / 146097;
+  const long doe = z - era * 146097;
+  const long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  const long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const long mp = (5 * doy + 2) / 153;
+  d = (int)(doy - (153 * mp + 2) / 5 + 1);
+  m = (int)(mp < 10 ? mp + 3 : mp - 9);
+  y = (int)(yoe + era * 400 + (m <= 2));
+}
+
+static long lastSunday(int y, int m) {
+  long last = daysFromCivil(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1) - 1;
+  int wd = (int)((last + 4) % 7);  // 0 = Sunday (1970-01-01 was a Thursday)
+  return last - wd;
+}
+
+// GPS UTC date/time -> local date/time with time zone and EU summer time
+static bool localDateTime(int& Y, int& Mo, int& D, int& h, int& mi, int& s) {
+  if (!gps.date.isValid() || !gps.time.isValid() || gps.date.year() < 2020) return false;
+  int64_t t = (int64_t)daysFromCivil(gps.date.year(), gps.date.month(), gps.date.day()) * 86400 +
+              gps.time.hour() * 3600 + gps.time.minute() * 60 + gps.time.second();
+  int64_t off = UTC_OFFSET_MIN * 60;
+#if EU_DST
+  int64_t dstStart = (int64_t)lastSunday(gps.date.year(), 3) * 86400 + 3600;   // 01:00 UTC
+  int64_t dstEnd = (int64_t)lastSunday(gps.date.year(), 10) * 86400 + 3600;
+  if (t >= dstStart && t < dstEnd) off += 3600;
+#endif
+  t += off;
+  civilFromDays((long)(t / 86400), Y, Mo, D);
+  long rem = (long)(t % 86400);
+  h = rem / 3600;
+  mi = (rem / 60) % 60;
+  s = rem % 60;
+  return true;
+}
+
 // ---------------------------------------------------------------- persistence
 static void saveWaypoints() {
   prefs.putInt("wpCount", wpCount);
@@ -184,11 +275,11 @@ static void drawStatusLine(LGFX_Sprite& g, int y) {
   } else if (!haveFix) {
     g.setTextColor(COL_WARN);
     g.setCursor(6, y);
-    g.printf("Searching...  sats: %u", gps.satellites.isValid() ? gps.satellites.value() : 0);
+    g.printf("Searching  see: %d  best: %d dB", totalInView(), bestSnr);
   } else {
     g.setTextColor(COL_OK);
     g.setCursor(6, y);
-    g.printf("FIX  sats: %u  HDOP: %.1f", gps.satellites.value(), gps.hdop.hdop());
+    g.printf("FIX  sats: %u/%d  HDOP: %.1f", gps.satellites.value(), totalInView(), gps.hdop.hdop());
   }
 }
 
@@ -230,14 +321,18 @@ static void drawInfo() {
   if (isMoving()) snprintf(buf, sizeof buf, "%.0f deg %s", gps.course.deg(), cardinal(gps.course.deg()));
   else strcpy(buf, na);
   row("Course", buf);
-  if (gps.time.isValid()) {
+  int Y, Mo, D, h, mi, sec;
+  bool haveDate = localDateTime(Y, Mo, D, h, mi, sec);
+  if (haveDate) {
+    snprintf(buf, sizeof buf, "%02d:%02d:%02d", h, mi, sec);
+  } else if (gps.time.isValid()) {
+    // no date yet, so summer time is unknown: use the base offset only
     int mins = gps.time.hour() * 60 + gps.time.minute() + UTC_OFFSET_MIN;
     mins = ((mins % 1440) + 1440) % 1440;
     snprintf(buf, sizeof buf, "%02d:%02d:%02d", mins / 60, mins % 60, gps.time.second());
   } else strcpy(buf, na);
   row("Time", buf);
-  if (gps.date.isValid() && gps.date.year() > 2000)
-    snprintf(buf, sizeof buf, "%02d.%02d.%04d UTC", gps.date.day(), gps.date.month(), gps.date.year());
+  if (haveDate) snprintf(buf, sizeof buf, "%02d.%02d.%04d", D, Mo, Y);
   else strcpy(buf, na);
   row("Date", buf);
 }
@@ -493,6 +588,7 @@ static void fatal(const char* msg) {
 void setup() {
   Serial.begin(115200);
   gpsSerial.begin(GPS_BAUD, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
+  setupGsv();
 
   lcd.init();
   lcd.setRotation(SCREEN_ROTATION);
@@ -539,6 +635,7 @@ void setup() {
 
 void loop() {
   while (gpsSerial.available()) gps.encode(gpsSerial.read());
+  updateGsv();
 
   haveFix = gps.location.isValid() && gps.location.age() < 3000;
   if (haveFix) {

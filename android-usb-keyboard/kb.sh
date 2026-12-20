@@ -3,6 +3,8 @@
 # Needs a kernel with CONFIG_USB_CONFIGFS_F_HID=y. Run as root.
 #
 #   sh kb.sh setup      add the keyboard to the phone's USB (re-run after re-plugging)
+#   sh kb.sh solo       keyboard ONLY: hides file transfer/ADB so an old BIOS sees just a keyboard
+#   sh kb.sh status     show whether the PC has connected to the keyboard
 #   sh kb.sh            interactive: type key names (f1, enter, esc, up ...), q to quit
 #   sh kb.sh f1         press one key and exit
 #   sh kb.sh remove     take the keyboard out again (or just reboot the phone)
@@ -11,6 +13,7 @@ G=/config/usb_gadget/g1
 F=$G/functions/hid.kbd
 C=$(ls -d $G/configs/* 2>/dev/null | head -n1)
 DEV=/dev/hidg0
+SAVED=/data/local/tmp/kb_saved_links
 
 # Standard boot keyboard report descriptor (63 bytes), as octal escapes
 DESC='\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\003\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\003\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300'
@@ -22,6 +25,7 @@ udc_name() {
 }
 
 setup() {
+  MODE=$1
   if [ "$(id -u)" != "0" ]; then echo "Run as root (type su first)"; exit 1; fi
   if [ ! -d $G ]; then echo "No USB gadget at $G"; exit 1; fi
   UDC=$(udc_name)
@@ -32,12 +36,25 @@ setup() {
   echo 1 > $F/subclass                    # 1 = boot device (needed by BIOS)
   echo 8 > $F/report_length
   printf "$DESC" > $F/report_desc
+  if [ "$MODE" = "solo" ]; then
+    # remember and unlink the phone's other USB functions (MTP, ADB, ...)
+    [ -e $SAVED ] || : > $SAVED
+    for l in $C/*; do
+      [ -L "$l" ] || continue
+      n=$(basename "$l")
+      [ "$n" = "hid.kbd" ] && continue
+      echo "$n $(readlink "$l")" >> $SAVED
+      rm "$l"
+    done
+  fi
   [ -e $C/hid.kbd ] || ln -s $F $C/hid.kbd
   echo $UDC > $G/UDC
   sleep 1
   if [ -e $DEV ]; then
     chmod 666 $DEV
     echo "OK: phone is now a USB keyboard ($DEV)"
+    sleep 1
+    status
   else
     echo "Function added but $DEV did not appear. Unplug/replug the cable and run setup again."
   fi
@@ -48,8 +65,26 @@ remove() {
   echo "" > $G/UDC 2>/dev/null
   rm -f $C/hid.kbd
   rmdir $F 2>/dev/null
+  if [ -e $SAVED ]; then
+    while read n t; do [ -e "$C/$n" ] || ln -s "$t" "$C/$n"; done < $SAVED
+    rm -f $SAVED
+  fi
   echo $UDC > $G/UDC
   echo "Keyboard removed"
+}
+
+usb_state() { cat /sys/class/udc/$(udc_name)/state 2>/dev/null; }
+
+status() {
+  st=$(usb_state)
+  echo "USB state: ${st:-unknown}"
+  echo "Functions active: $(for l in $C/*; do [ -L "$l" ] && basename $(readlink "$l"); done | tr '\n' ' ')"
+  case "$st" in
+    configured) echo "-> A PC is connected. If keys still fail, the PC ignored the keyboard part: try 'sh kb.sh solo'." ;;
+    "not attached") echo "-> No PC detected: plug the cable into a PC that is switched on (and use a data cable, not charge-only)." ;;
+    suspended) echo "-> PC is asleep or off. It wakes up when the PC is on." ;;
+    *) echo "-> PC is still connecting (or the cable is charge-only). Wait a few seconds and run status again." ;;
+  esac
 }
 
 # HID usage codes in 3-digit octal
@@ -70,14 +105,21 @@ press() {
   c=$(code "$1")
   if [ -z "$c" ]; then echo "unknown key: $1"; return 1; fi
   if [ ! -e $DEV ]; then echo "$DEV missing: run 'sh kb.sh setup' first"; return 1; fi
-  printf "\\000\\000\\${c}\\000\\000\\000\\000\\000" > $DEV
-  sleep 0.05
-  printf '\000\000\000\000\000\000\000\000' > $DEV
-  echo "pressed $1"
+  if [ "$(usb_state)" != "configured" ]; then echo "Not sent: no PC is using the keyboard yet."; status; return 1; fi
+  if printf "\\000\\000\\${c}\\000\\000\\000\\000\\000" > $DEV 2>/dev/null; then
+    sleep 0.05
+    printf '\000\000\000\000\000\000\000\000' > $DEV
+    echo "pressed $1"
+  else
+    echo "FAILED to send $1: the PC connected but isn't using the keyboard part. Try: sh kb.sh solo"
+    return 1
+  fi
 }
 
 case "$1" in
   setup) setup ;;
+  solo) setup solo ;;
+  status) status ;;
   remove) remove ;;
   "")
     echo "Keys: f1-f12 enter esc del ins home end pgup pgdn up down left right tab space bksp y n  (q = quit)"

@@ -1,0 +1,89 @@
+#!/system/bin/sh
+# Turn a rooted Android phone into a USB boot keyboard (works in PC BIOS too).
+# Needs a kernel with CONFIG_USB_CONFIGFS_F_HID=y. Run as root.
+#
+#   sh kb.sh setup      add the keyboard to the phone's USB (re-run after re-plugging)
+#   sh kb.sh            interactive: type key names (f1, enter, esc, up ...), q to quit
+#   sh kb.sh f1         press one key and exit
+#   sh kb.sh remove     take the keyboard out again (or just reboot the phone)
+
+G=/config/usb_gadget/g1
+F=$G/functions/hid.kbd
+C=$(ls -d $G/configs/* 2>/dev/null | head -n1)
+DEV=/dev/hidg0
+
+# Standard boot keyboard report descriptor (63 bytes), as octal escapes
+DESC='\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\003\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\003\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300'
+
+udc_name() {
+  u=$(cat $G/UDC 2>/dev/null)
+  [ -z "$u" ] && u=$(ls /sys/class/udc 2>/dev/null | head -n1)
+  echo "$u"
+}
+
+setup() {
+  if [ "$(id -u)" != "0" ]; then echo "Run as root (type su first)"; exit 1; fi
+  if [ ! -d $G ]; then echo "No USB gadget at $G"; exit 1; fi
+  UDC=$(udc_name)
+  echo "" > $G/UDC 2>/dev/null           # unbind so settings can be changed
+  mkdir -p $F 2>/dev/null
+  if [ ! -e $F/report_desc ]; then echo "Kernel refused to create the HID function"; echo $UDC > $G/UDC; exit 1; fi
+  echo 1 > $F/protocol                    # 1 = keyboard
+  echo 1 > $F/subclass                    # 1 = boot device (needed by BIOS)
+  echo 8 > $F/report_length
+  printf "$DESC" > $F/report_desc
+  [ -e $C/hid.kbd ] || ln -s $F $C/hid.kbd
+  echo $UDC > $G/UDC
+  sleep 1
+  if [ -e $DEV ]; then
+    chmod 666 $DEV
+    echo "OK: phone is now a USB keyboard ($DEV)"
+  else
+    echo "Function added but $DEV did not appear. Unplug/replug the cable and run setup again."
+  fi
+}
+
+remove() {
+  UDC=$(udc_name)
+  echo "" > $G/UDC 2>/dev/null
+  rm -f $C/hid.kbd
+  rmdir $F 2>/dev/null
+  echo $UDC > $G/UDC
+  echo "Keyboard removed"
+}
+
+# HID usage codes in 3-digit octal
+code() {
+  case "$1" in
+    f1) echo 072;; f2) echo 073;; f3) echo 074;; f4) echo 075;; f5) echo 076;; f6) echo 077;;
+    f7) echo 100;; f8) echo 101;; f9) echo 102;; f10) echo 103;; f11) echo 104;; f12) echo 105;;
+    enter) echo 050;; esc) echo 051;; bksp|backspace) echo 052;; tab) echo 053;; space) echo 054;;
+    del|delete) echo 114;; ins|insert) echo 111;; home) echo 112;; end) echo 115;;
+    pgup) echo 113;; pgdn) echo 116;;
+    right) echo 117;; left) echo 120;; down) echo 121;; up) echo 122;;
+    y) echo 034;; n) echo 021;;
+    *) echo "";;
+  esac
+}
+
+press() {
+  c=$(code "$1")
+  if [ -z "$c" ]; then echo "unknown key: $1"; return 1; fi
+  if [ ! -e $DEV ]; then echo "$DEV missing: run 'sh kb.sh setup' first"; return 1; fi
+  printf "\\000\\000\\${c}\\000\\000\\000\\000\\000" > $DEV
+  sleep 0.05
+  printf '\000\000\000\000\000\000\000\000' > $DEV
+  echo "pressed $1"
+}
+
+case "$1" in
+  setup) setup ;;
+  remove) remove ;;
+  "")
+    echo "Keys: f1-f12 enter esc del ins home end pgup pgdn up down left right tab space bksp y n  (q = quit)"
+    while printf 'key> ' && read k; do
+      [ "$k" = "q" ] && break
+      [ -n "$k" ] && press "$k"
+    done ;;
+  *) for k in "$@"; do press "$k"; done ;;
+esac

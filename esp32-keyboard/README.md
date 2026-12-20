@@ -18,6 +18,10 @@ A key stays held on the PC for as long as your finger is on it, so holding Backs
 
 The top bar shows a rough echo of what you typed. The dot on the right is green when the PC has connected to it.
 
+## Works in the BIOS too
+
+It's a USB **boot keyboard**, so it also works before Windows starts: BIOS/UEFI setup, "Press F1 to continue", boot menus. USB starts first thing at power-on so the BIOS finds it in time. On old PCs, "USB Legacy Support" / "USB Keyboard Support" must be enabled in the BIOS; it usually is by default.
+
 ## Important: match the PC's keyboard layout
 
 The device sends key positions, exactly like a real keyboard, so the PC's layout setting decides which character appears. Set `LAYOUT_HR` (Croatian/Serbian Latin QWERTZ, the default) or `LAYOUT_US` in `include/config.h` to match your PC. If the PC is set to the other layout, z/y and symbols come out wrong.

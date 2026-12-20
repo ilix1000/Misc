@@ -10,7 +10,7 @@
 #include <Preferences.h>
 #include <vector>
 #include "USB.h"
-#include "USBHIDKeyboard.h"
+#include "boot_keyboard.h"
 #include "config.h"
 
 #if ARDUINO_USB_MODE
@@ -267,7 +267,6 @@ static void buildLayout() {
 static LGFX lcd;
 static LGFX_Sprite canvas(&lcd);
 static Preferences prefs;
-static USBHIDKeyboard Keyboard;
 
 static int layer = LAYER_ABC;
 static uint8_t modOnce = 0;    // applies to the next key
@@ -286,12 +285,6 @@ static std::vector<const char*> echo;
 static const uint16_t COL_BG = 0x0000, COL_FG = 0xFFFF, COL_KEY = 0x39E7, COL_SPECIAL = 0x2104,
                       COL_PRESS = 0x07FF, COL_ONCE = 0xFD20, COL_BAR = 0x1082, COL_DIM = 0x8410;
 
-static void usbEvent(void*, esp_event_base_t base, int32_t id, void*) {
-  if (base != ARDUINO_USB_EVENTS) return;
-  if (id == ARDUINO_USB_STARTED_EVENT || id == ARDUINO_USB_RESUME_EVENT) usbUp = true;
-  if (id == ARDUINO_USB_STOPPED_EVENT || id == ARDUINO_USB_SUSPEND_EVENT) usbUp = false;
-  dirty = true;
-}
 
 // ---------------------------------------------------------------- drawing
 static void drawMark(LGFX_Sprite& g, char code, int cx, int top, int baseW, uint16_t c) {
@@ -429,10 +422,7 @@ static void render() {
 
 // ---------------------------------------------------------------- key handling
 static void sendKeys(uint8_t mods, uint8_t usage) {
-  KeyReport r{};
-  r.modifiers = mods;
-  r.keys[0] = usage;
-  Keyboard.sendReport(&r);
+  bootKeyboardSend(mods, usage);
 }
 
 static void showCombo(uint8_t mods, const Key& k) {
@@ -527,6 +517,12 @@ static void calibrateTouch(bool force) {
 
 // ---------------------------------------------------------------- setup / loop
 void setup() {
+  // Start USB first, so a PC's BIOS sees the keyboard as early as possible during boot
+  bootKeyboardBegin();
+  USB.productName(USB_PRODUCT_NAME);
+  USB.manufacturerName("ESP32");
+  USB.begin();
+
   lcd.init();
   lcd.setRotation(SCREEN_ROTATION);
   lcd.setBrightness(200);
@@ -565,16 +561,17 @@ void setup() {
 
   buildLayout();
 
-  USB.onEvent(usbEvent);
-  USB.productName(USB_PRODUCT_NAME);
-  USB.manufacturerName("ESP32");
-  Keyboard.begin();
-  USB.begin();
 
   render();
 }
 
 void loop() {
+  bool up = bootKeyboardConnected();
+  if (up != usbUp) {
+    usbUp = up;
+    dirty = true;
+  }
+
   int32_t x, y;
   bool down = lcd.getTouch(&x, &y);
   static bool wasDown = false;

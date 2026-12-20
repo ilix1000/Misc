@@ -14,6 +14,10 @@ F=$G/functions/hid.kbd
 C=$(ls -d $G/configs/* 2>/dev/null | head -n1)
 DEV=/dev/hidg0
 SAVED=/data/local/tmp/kb_saved_links
+SAVED_ATTRS=/data/local/tmp/kb_saved_attrs
+# USB IDs used in solo mode, so Windows doesn't reuse the phone's MTP/ADB driver
+SOLO_VID=0x1d6b   # Linux Foundation
+SOLO_PID=0x0104   # generic gadget
 
 # Standard boot keyboard report descriptor (63 bytes), as octal escapes
 DESC='\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\003\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\003\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300'
@@ -30,6 +34,7 @@ setup() {
   if [ ! -d $G ]; then echo "No USB gadget at $G"; exit 1; fi
   UDC=$(udc_name)
   echo "" > $G/UDC 2>/dev/null           # unbind so settings can be changed
+  rm -f $C/hid.kbd                        # unlink so its settings aren't "busy"
   mkdir -p $F 2>/dev/null
   if [ ! -e $F/report_desc ]; then echo "Kernel refused to create the HID function"; echo $UDC > $G/UDC; exit 1; fi
   echo 1 > $F/protocol                    # 1 = keyboard
@@ -46,6 +51,20 @@ setup() {
       echo "$n $(readlink "$l")" >> $SAVED
       rm "$l"
     done
+    # new device identity + no Microsoft OS descriptors, so Windows loads the plain keyboard driver
+    if [ ! -e $SAVED_ATTRS ]; then
+      for a in idVendor idProduct bcdDevice bDeviceClass bDeviceSubClass bDeviceProtocol; do
+        echo "$a $(cat $G/$a)" >> $SAVED_ATTRS
+      done
+      [ -e $G/os_desc/use ] && echo "os_desc/use $(cat $G/os_desc/use)" >> $SAVED_ATTRS
+    fi
+    echo $SOLO_VID > $G/idVendor
+    echo $SOLO_PID > $G/idProduct
+    echo 0x0100 > $G/bcdDevice
+    echo 0 > $G/bDeviceClass
+    echo 0 > $G/bDeviceSubClass
+    echo 0 > $G/bDeviceProtocol
+    [ -e $G/os_desc/use ] && echo 0 > $G/os_desc/use
   fi
   [ -e $C/hid.kbd ] || ln -s $F $C/hid.kbd
   echo $UDC > $G/UDC
@@ -69,6 +88,10 @@ remove() {
     while read n t; do [ -e "$C/$n" ] || ln -s "$t" "$C/$n"; done < $SAVED
     rm -f $SAVED
   fi
+  if [ -e $SAVED_ATTRS ]; then
+    while read a v; do echo "$v" > "$G/$a"; done < $SAVED_ATTRS
+    rm -f $SAVED_ATTRS
+  fi
   echo $UDC > $G/UDC
   echo "Keyboard removed"
 }
@@ -83,6 +106,7 @@ status() {
     configured) echo "-> A PC is connected. If keys still fail, the PC ignored the keyboard part: try 'sh kb.sh solo'." ;;
     "not attached") echo "-> No PC detected: plug the cable into a PC that is switched on (and use a data cable, not charge-only)." ;;
     suspended) echo "-> PC is asleep or off. It wakes up when the PC is on." ;;
+    addressed) echo "-> The PC saw the device but didn't activate it. Run 'sh kb.sh solo', then unplug and replug the cable." ;;
     *) echo "-> PC is still connecting (or the cable is charge-only). Wait a few seconds and run status again." ;;
   esac
 }
